@@ -1,5 +1,6 @@
 import os
 import asyncio
+import database
 from google import genai
 from google.genai import types
 from telegram.constants import ChatAction
@@ -64,6 +65,7 @@ async def tanya_ai(teks_user: str) -> str:
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     nama = update.effective_user.first_name
     await update.message.reply_text(f"Halo {nama}! Bot pertamamu sudah hidup!")
+
 # Info toko
 async def info(update: Update, context: ContextTypes.DEFAULT_TYPE):
     teks = (
@@ -71,6 +73,40 @@ async def info(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Fokus: AI Automation & IoT Monitoring."
     )
     await update.message.reply_text(teks)
+
+# Pesan
+async def pesan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    detail = " ".join(context.args).strip()
+    if not detail:
+        await update.message.reply_text(
+            "Format salah! Gunakan:\n/pesan <layanan yang dipesan>\n\nContoh:\n/pesan Bersihkan kipas laptop"
+        )
+        return
+
+    user = update.effective_user
+    order_id = database.tambah_pesanan(user.id, user.first_name, detail)
+    await update.message.reply_text(
+        f"Pesanan berhasil dicatat!\n"
+        f"No. Pesanan: #{order_id}\n"
+        f"Nama: {user.first_name}\n"
+        f"Pesanan: {detail}\n"
+        f"Status: Pending"
+    )
+
+# Riwayat
+async def riwayat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    daftar = database.ambil_riwayat_user(user.id)
+
+    if not daftar:
+        await update.message.reply_text("Kamu belum punya riwayat pesanan.")
+        return
+
+    baris = ["Riwayat Pesanan Terakhirmu:\n"]
+    for order_id, detail, status, waktu in daftar:
+        baris.append(f"#{order_id} | [{status}] {detail}\n   Waktu: {waktu}")
+
+    await update.message.reply_text("\n".join(baris))
 
 # Fungsi saat user kirim pesan teks biasa
 async def balas_pesan(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -101,9 +137,13 @@ def main():
     if not TOKEN or "isi_token" in TOKEN:
         raise ValueError("TELEGRAM_BOT_TOKEN belum diisi dengan benar di file .env!")
 
+    database.init_db()  # <-- tambahkan baris ini supaya tabel orders dibuat otomatis!
+
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("info", info))
+    app.add_handler(CommandHandler("pesan", pesan))
+    app.add_handler(CommandHandler("riwayat", riwayat))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, balas_pesan))
 
     print("Bot sedang berjalan... tekan Ctrl+C untuk berhenti.")
