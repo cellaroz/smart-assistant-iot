@@ -5,8 +5,8 @@ from google import genai
 from google.genai import types
 from telegram.constants import ChatAction
 from dotenv import load_dotenv
-from telegram import Update
-from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 
 # Ambil key & konfigurasi di bagian atas
 load_dotenv()
@@ -30,6 +30,7 @@ def muat_info_bisnis() -> str:
     except FileNotFoundError:
         return "Belum ada info bisnis."
 
+# Instruksi Sistem
 INSTRUKSI_SISTEM = f"""
 Kamu adalah customer service (CS) yang ramah, singkat, dan jelas.
 Jawab pertanyaan pelanggan HANYA berdasarkan informasi bisnis berikut.
@@ -38,6 +39,27 @@ Jika pelanggan menanyakan hal yang tidak ada di data, katakan dengan sopan bahwa
 DATA BISNIS:
 {muat_info_bisnis()}
 """
+# Daftar Layanan
+DAFTAR_LAYANAN = {
+    "install": "Install Ulang Windows + Driver (Rp75.000)",
+    "kipas": "Pembersihan Kipas & Ganti Thermal Paste (Rp100.000)",
+    "upgrade": "Upgrade SSD / RAM (Rp50.000)",
+    "cek": "Cek Kerusakan / Diagnosa Awal (Gratis)",
+}
+
+# Buat Keyboard
+def buat_keyboard(keranjang: set) -> InlineKeyboardMarkup:
+    tombol = []
+    for kode, label in DAFTAR_LAYANAN.items():
+        tanda = "[v] " if kode in keranjang else ""
+        tombol.append([InlineKeyboardButton(f"{tanda}{label}", callback_data=f"toggle:{kode}")])
+
+    tombol.append([
+        InlineKeyboardButton("Konfirmasi Booking", callback_data="konfirmasi"),
+        InlineKeyboardButton("Batal", callback_data="batal"),
+    ])
+    return InlineKeyboardMarkup(tombol)
+
 # Tanya AI
 async def tanya_ai(teks_user: str) -> str:
     error_terakhir = None
@@ -76,22 +98,64 @@ async def info(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # Pesan
 async def pesan(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    detail = " ".join(context.args).strip()
-    if not detail:
-        await update.message.reply_text(
-            "Format salah! Gunakan:\n/pesan <layanan yang dipesan>\n\nContoh:\n/pesan Bersihkan kipas laptop"
-        )
-        return
-
-    user = update.effective_user
-    order_id = database.tambah_pesanan(user.id, user.first_name, detail)
+    context.user_data["keranjang"] = set()
     await update.message.reply_text(
-        f"Pesanan berhasil dicatat!\n"
-        f"No. Pesanan: #{order_id}\n"
-        f"Nama: {user.first_name}\n"
-        f"Pesanan: {detail}\n"
-        f"Status: Pending"
+        "Pilih 1 atau lebih layanan di bawah, lalu klik Konfirmasi Pesanan:",
+        reply_markup=buat_keyboard(context.user_data["keranjang"]),
     )
+
+# Tombol Pesan
+async def handle_tombol_pesan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    data = query.data
+    keranjang = context.user_data.setdefault("keranjang", set())
+
+    if data.startswith("toggle:"):
+        await query.answer()
+        kode = data.split(":", 1)[1]
+        if kode in keranjang:
+            keranjang.remove(kode)
+        else:
+            keranjang.add(kode)
+        await query.edit_message_reply_markup(reply_markup=buat_keyboard(keranjang))
+
+    elif data == "batal":
+        await query.answer()
+        keranjang.clear()
+        await query.edit_message_text("Booking dibatalkan.")
+
+    elif data == "konfirmasi":
+        if not keranjang:
+            await query.answer("Pilih minimal 1 layanan terlebih dahulu!", show_alert=True)
+            return
+
+        await query.answer()
+        layanan_terpilih = [DAFTAR_LAYANAN[k] for k in DAFTAR_LAYANAN if k in keranjang]
+        detail = ", ".join(layanan_terpilih)
+
+        user = update.effective_user
+        order_id = database.tambah_pesanan(user.id, user.first_name, detail)
+        keranjang.clear()
+
+        await query.edit_message_text(
+            f"Booking servis berhasil dicatat!\n"
+            f"No. Tiket: #{order_id}\n"
+            f"Nama: {user.first_name}\n"
+            f"Layanan:\n- " + "\n- ".join(layanan_terpilih) + "\n"
+            f"Status: Menunggu Kedatangan\n\n"
+            f"Silakan bawa perangkat ke toko dengan menyebutkan No. Tiket di atas."
+        )
+    elif data.startswith("cancel:"):
+            order_id = int(data.split(":", 1)[1])
+            berhasil = database.batalkan_pesanan(order_id, update.effective_user.id)
+            if berhasil:
+                await query.answer("Tiket dibatalkan.")
+                await query.edit_message_text(f"Tiket #{order_id} berhasil dibatalkan.")
+            else:
+                await query.answer(
+                    "Tiket tidak bisa dibatalkan (sudah diproses atau sudah dibatalkan).",
+                    show_alert=True,
+                )
 
 # Riwayat
 async def riwayat(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -99,14 +163,20 @@ async def riwayat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     daftar = database.ambil_riwayat_user(user.id)
 
     if not daftar:
-        await update.message.reply_text("Kamu belum punya riwayat pesanan.")
+        await update.message.reply_text("Kamu belum punya riwayat booking servis.")
         return
 
-    baris = ["Riwayat Pesanan Terakhirmu:\n"]
+    baris = ["Riwayat Booking Servis Terakhirmu:\n"]
+    tombol = []
     for order_id, detail, status, waktu in daftar:
-        baris.append(f"#{order_id} | [{status}] {detail}\n   Waktu: {waktu}")
+        baris.append(f"Tiket #{order_id} | [{status}]\n   {detail}\n   Waktu: {waktu}")
+        if status == "Menunggu Kedatangan":
+            tombol.append([
+                InlineKeyboardButton(f"Batalkan Tiket #{order_id}", callback_data=f"cancel:{order_id}")
+            ])
 
-    await update.message.reply_text("\n".join(baris))
+    markup = InlineKeyboardMarkup(tombol) if tombol else None
+    await update.message.reply_text("\n".join(baris), reply_markup=markup)
 
 # Fungsi saat user kirim pesan teks biasa
 async def balas_pesan(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -145,6 +215,7 @@ def main():
     app.add_handler(CommandHandler("pesan", pesan))
     app.add_handler(CommandHandler("riwayat", riwayat))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, balas_pesan))
+    app.add_handler(CallbackQueryHandler(handle_tombol_pesan))
 
     print("Bot sedang berjalan... tekan Ctrl+C untuk berhenti.")
     app.run_polling()
