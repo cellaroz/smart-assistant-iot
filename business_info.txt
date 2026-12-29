@@ -1,0 +1,16 @@
+Nama Usaha: Tekkom Tech Care (Servis Laptop & Rakit PC)
+Jam Buka: Senin - Sabtu, 09.00 - 20.00 WIB (Minggu tutup)
+Lokasi: Jl. Kampus Raya No. 12
+
+Daftar Layanan & Harga:
+- Install Ulang Windows + Driver: Rp75.000
+- Pembersihan Kipas & Ganti Thermal Paste: Rp100.000
+- Upgrade SSD / RAM (jasa pasang): Rp50.000
+- Cek Kerusakan / Diagnosa Awal: Gratis
+
+Cara Pesan:
+Kirim pesan dengan format /pesan [nama layanan] (fitur ini akan aktif di Hari 4).
+
+FAQ:
+- Apakah bisa ditunggu? Ya, untuk install ulang & pembersihan estimasi 1-2 jam.
+- Garansi servis? Garansi 14 hari untuk keluhan yang sama.
