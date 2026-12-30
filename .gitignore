@@ -12,6 +12,8 @@ __pycache__/
 
 # Database lokal
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
 
 # Editor / OS

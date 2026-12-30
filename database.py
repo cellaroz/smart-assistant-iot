@@ -3,8 +3,16 @@ from datetime import datetime
 
 DB_PATH = "smart_assistant.db"
 
+STATUS_VALID = (
+    "Menunggu Kedatangan",
+    "Sedang Dikerjakan",
+    "Siap Diambil",
+    "Dibatalkan",
+)
+
 def init_db():
     with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS orders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -40,3 +48,21 @@ def ambil_riwayat_user(user_id: int, limit: int = 5):
             (user_id, limit),
         )
         return cursor.fetchall()
+    
+def ambil_semua_pesanan():
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute(
+            "SELECT id, user_id, nama, pesanan, status, waktu FROM orders ORDER BY id DESC"
+        )
+        return [dict(row) for row in cursor.fetchall()]
+
+def ubah_status_pesanan(order_id: int, status_baru: str) -> bool:
+    if status_baru not in STATUS_VALID:
+        return False
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.execute(
+            "UPDATE orders SET status = ? WHERE id = ?",
+            (status_baru, order_id),
+        )
+        return cursor.rowcount > 0

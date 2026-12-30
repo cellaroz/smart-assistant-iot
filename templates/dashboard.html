@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard — Booking Servis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+    <div class="max-w-6xl mx-auto p-6">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Admin Dashboard — Booking Servis</h1>
+                <p class="text-sm text-slate-500">Data tersinkronisasi langsung dengan Bot Telegram (SQLite)</p>
+            </div>
+            <a href="/" class="px-4 py-2 bg-slate-800 text-white text-sm rounded-lg hover:bg-slate-700">
+                Refresh Data
+            </a>
+        </div>
+
+        <!-- Kartu Ringkasan -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+                <p class="text-xs text-slate-500 uppercase">Total Tiket</p>
+                <p class="text-2xl font-bold mt-1">{{ ringkasan.total }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-amber-200">
+                <p class="text-xs text-amber-600 uppercase">Menunggu Kedatangan</p>
+                <p class="text-2xl font-bold mt-1 text-amber-700">{{ ringkasan.menunggu }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-blue-200">
+                <p class="text-xs text-blue-600 uppercase">Sedang Dikerjakan</p>
+                <p class="text-2xl font-bold mt-1 text-blue-700">{{ ringkasan.diproses }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-emerald-200">
+                <p class="text-xs text-emerald-600 uppercase">Siap Diambil</p>
+                <p class="text-2xl font-bold mt-1 text-emerald-700">{{ ringkasan.siap }}</p>
+            </div>
+        </div>
+
+        <!-- Tabel Tiket -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                    <tr>
+                        <th class="p-4">Tiket</th>
+                        <th class="p-4">Pelanggan</th>
+                        <th class="p-4">Layanan</th>
+                        <th class="p-4">Waktu</th>
+                        <th class="p-4">Status</th>
+                        <th class="p-4">Ubah Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 text-sm">
+                    {% if orders %}
+                        {% for order in orders %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="p-4 font-semibold">#{{ order.id }}</td>
+                            <td class="p-4">
+                                <div class="font-medium">{{ order.nama }}</div>
+                                <div class="text-xs text-slate-400">ID: {{ order.user_id }}</div>
+                            </td>
+                            <td class="p-4">{{ order.pesanan }}</td>
+                            <td class="p-4 text-xs text-slate-500">{{ order.waktu }}</td>
+                            <td class="p-4">
+                                {% if order.status == "Menunggu Kedatangan" %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">{{ order.status }}</span>
+                                {% elif order.status == "Sedang Dikerjakan" %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{{ order.status }}</span>
+                                {% elif order.status == "Siap Diambil" %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">{{ order.status }}</span>
+                                {% else %}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-800">{{ order.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="p-4">
+                                <form method="post" action="/orders/{{ order.id }}/status" class="flex items-center gap-2">
+                                    <select name="status_baru" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white">
+                                        {% for s in daftar_status %}
+                                            <option value="{{ s }}" {% if s == order.status %}selected{% endif %}>{{ s }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="px-3 py-1 bg-indigo-600 text-white text-xs rounded-lg hover:bg-indigo-500">
+                                        Simpan
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="p-8 text-center text-slate-400">
+                                Belum ada tiket booking servis. Buat tiket lewat /pesan di Telegram.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>
