@@ -54,8 +54,8 @@ flowchart LR
 
 1. **Clone repository & masuk ke folder proyek:**
    ```bash
-   git clone <URL_REPO_KAMU>
-   cd smart-assistant
+   git clone https://github.com/cellaroz/smart-assistant-iot.git
+   cd smart-assistant-iot
    ```
 2. **Buat virtual environment & install dependensi:**
    ```bash
