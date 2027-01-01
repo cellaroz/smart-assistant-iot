@@ -23,6 +23,15 @@ def init_db():
                 waktu TEXT NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS sensor_readings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                device_id TEXT NOT NULL,
+                temperature REAL NOT NULL,
+                humidity REAL NOT NULL,
+                waktu TEXT NOT NULL
+            )
+        """)
 
 def tambah_pesanan(user_id: int, nama: str, pesanan: str) -> int:
     waktu_sekarang = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -66,3 +75,21 @@ def ubah_status_pesanan(order_id: int, status_baru: str) -> bool:
             (status_baru, order_id),
         )
         return cursor.rowcount > 0
+
+def simpan_data_sensor(device_id: str, temperature: float, humidity: float) -> int:
+    waktu_sekarang = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.execute(
+            "INSERT INTO sensor_readings (device_id, temperature, humidity, waktu) VALUES (?, ?, ?, ?)",
+            (device_id, temperature, humidity, waktu_sekarang),
+        )
+        return cursor.lastrowid
+
+def ambil_data_sensor_terbaru(limit: int = 20):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute(
+            "SELECT id, device_id, temperature, humidity, waktu FROM sensor_readings ORDER BY id DESC LIMIT ?",
+            (limit,),
+        )
+        return [dict(row) for row in cursor.fetchall()]
